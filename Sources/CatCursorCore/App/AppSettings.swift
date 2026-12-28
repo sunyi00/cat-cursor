@@ -20,6 +20,8 @@ public final class AppSettings: ObservableObject {
         static let reactToScroll = "catcursor.reactToScroll"
         static let idleSleepEnabled = "catcursor.idleSleepEnabled"
         static let showBones = "catcursor.showBones"
+        static let petArea = "catcursor.petArea"
+        static let showPetAreaBorder = "catcursor.showPetAreaBorder"
     }
 
     @Published public var isEnabled: Bool {
@@ -72,6 +74,21 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(showBones, forKey: Keys.showBones) }
     }
 
+    /// Roaming rectangle in screen coordinates for Desktop pet mode (`nil` falls back to a default area).
+    @Published public var petArea: CGRect? {
+        didSet {
+            if let rect = petArea, let data = try? JSONEncoder().encode(rect) {
+                defaults.set(data, forKey: Keys.petArea)
+            } else {
+                defaults.removeObject(forKey: Keys.petArea)
+            }
+        }
+    }
+
+    @Published public var showPetAreaBorder: Bool {
+        didSet { defaults.set(showPetAreaBorder, forKey: Keys.showPetAreaBorder) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.isEnabled = defaults.object(forKey: Keys.isEnabled) as? Bool ?? true
@@ -93,6 +110,21 @@ public final class AppSettings: ObservableObject {
         self.reactToScroll = defaults.object(forKey: Keys.reactToScroll) as? Bool ?? true
         self.idleSleepEnabled = defaults.object(forKey: Keys.idleSleepEnabled) as? Bool ?? true
         self.showBones = defaults.object(forKey: Keys.showBones) as? Bool ?? false
+        if let data = defaults.data(forKey: Keys.petArea) {
+            self.petArea = try? JSONDecoder().decode(CGRect.self, from: data)
+        } else {
+            self.petArea = nil
+        }
+        self.showPetAreaBorder = defaults.object(forKey: Keys.showPetAreaBorder) as? Bool ?? true
+    }
+
+    /// Default roaming box centered horizontally in the lower third of a screen's visible frame.
+    public static func defaultPetArea(visibleFrame: CGRect) -> CGRect {
+        let w = min(visibleFrame.width * 0.45, 480.0)
+        let h = min(visibleFrame.height * 0.40, 340.0)
+        let x = (visibleFrame.midX - w * 0.5).rounded()
+        let y = (visibleFrame.minY + visibleFrame.height * 0.14).rounded()
+        return CGRect(x: x, y: y, width: w, height: h)
     }
 
     public func toggleCoatBlackOrange() {
