@@ -150,6 +150,26 @@ public final class CatStateMachine: @unchecked Sendable {
 
     public var config: CatBehaviorConfig
 
+    /// Roaming rectangle for Desktop pet mode. Non-nil together with `followMode == .pet` enables pet autonomy.
+    public var petArea: CGRect? {
+        didSet {
+            if petArea != oldValue { resetPetModeState() }
+        }
+    }
+
+    private enum PetStage: Equatable {
+        case wandering(goal: CGPoint)
+        case settling(remaining: Double)
+        case sitting(remaining: Double)
+        case fallingAsleep(sleepDuration: Double)
+        case sleeping(remaining: Double)
+        case acting(remaining: Double)
+        case manualWait
+    }
+
+    private var petStage: PetStage = .settling(remaining: 1.0)
+    private var petWalkSpeed: Double = 76.0
+
     private var followMode: CursorFollowMode = .onPointer
     private var pixelsPerUnit: Double = 34.0
     private var clock: Double = 0.0
@@ -261,6 +281,7 @@ public final class CatStateMachine: @unchecked Sendable {
     }
 
     public func handleLeftClick(at point: CGPoint? = nil) {
+        guard !isPetModeActive else { return }
         if let point { pointerPosition = point }
         isLeftMouseDown = true
         leftDownPointer = pointerPosition
@@ -269,6 +290,7 @@ public final class CatStateMachine: @unchecked Sendable {
     }
 
     public func handleLeftDrag(to point: CGPoint) {
+        guard !isPetModeActive else { return }
         pointerPosition = point
         idleDuration = 0
         isDrowsySitting = false
@@ -304,10 +326,12 @@ public final class CatStateMachine: @unchecked Sendable {
     }
 
     public func handleRightClick() {
+        guard !isPetModeActive else { return }
         triggerClickAction(clip: .rightPaw, intensity: 0.88)
     }
 
     public func handleMiddleClick() {
+        guard !isPetModeActive else { return }
         triggerClickAction(clip: .bothPaws, intensity: 1.0)
     }
 
@@ -319,6 +343,7 @@ public final class CatStateMachine: @unchecked Sendable {
         isMomentum: Bool = false
     ) {
         guard config.reactToScroll else { return }
+        guard !isPetModeActive else { return }
         guard !isDragging else { return }
         let primary = abs(deltaY) >= abs(deltaX) ? deltaY : deltaX
         let mag = abs(primary)
@@ -403,6 +428,7 @@ public final class CatStateMachine: @unchecked Sendable {
 
     /// Manually triggers any clip (used by Menu Bar quick-action bar).
     public func triggerManualClip(_ clip: CatClip) {
+        if isPetModeActive { petStage = .manualWait }
         let wasSitting = (currentClip == .sit)
         let priorDrowsyFactor = wasSitting ? drowsySitFactor : 0.0
         idleDuration = 0
@@ -477,6 +503,10 @@ public final class CatStateMachine: @unchecked Sendable {
         scrollSoundCooldown = max(0, scrollSoundCooldown - dt)
         runMomentumHold = max(0, runMomentumHold - dt)
         standUpAnticTimer = max(0, standUpAnticTimer - dt)
+
+        if isPetModeActive, let area = petArea?.standardized {
+            return tickPet(dt: dt, area: area)
+        }
 
         // 1. Measure RAW pointer displacement & velocity
         let rawDx = Double(pointerPosition.x - previousPointerPosition.x)
@@ -588,7 +618,6 @@ public final class CatStateMachine: @unchecked Sendable {
         //        stepping paw-by-paw via `X()` until perched upper-right!)
         //    (d) Normal velocity-clamped elastic chase / action-pinned click & drag
         let prevYaw = yaw
-        let prevGround = prevGroundPos ?? screenPosToGroundRig(position)
         let scaleFactor = Double(pixelsPerUnit / 34.0)
         let activeClickPin = isDragging || activeOneShot == .leftPaw || activeOneShot == .rightPaw || activeOneShot == .bothPaws
         var useCriticallyDampedYaw = false
@@ -783,25 +812,6 @@ public final class CatStateMachine: @unchecked Sendable {
             yaw = Self.wrapAngle(yaw + yawDelta * (1.0 - exp(-yawRateGain * dt)))
             yawVelocity = Self.shortestAngleDelta(from: prevYaw, to: yaw) / dt
         }
-        let instantYawRate = Self.shortestAngleDelta(from: prevYaw, to: yaw) / dt
-
-        // Measure 3D ground-plane velocity for foot-pinning & body-inertia follow-through
-        let curGround = screenPosToGroundRig(position)
-        let gxVel = (curGround.x - prevGround.x) / dt
-        let gzVel = (curGround.z - prevGround.z) / dt
-        // Guard against discontinuous teleport jumps
-        if hypot(curGround.x - prevGround.x, curGround.z - prevGround.z) > 180.0 {
-            resetFootTrackers()
-            groundVelocity = (0, 0)
-        } else {
-            groundVelocity = (gxVel, gzVel)
-        }
-        prevGroundPos = curGround
-        let cYaw = cos(yaw), sYaw = sin(yaw)
-        let fwdVel = groundVelocity.x * sYaw + groundVelocity.z * cYaw
-        let latVel = groundVelocity.x * cYaw - groundVelocity.z * sYaw
-        let instSpeed = hypot(fwdVel, 0.45 * latVel)
-        smoothedGroundSpeed += (instSpeed - smoothedGroundSpeed) * (1.0 - exp(-dt / 0.045))
 
         // 8. Recompute body distance & locomotion / perch / idle state arbitration
         let bodyDistAfterStep = hypot(Double(targetPosition.x - position.x), Double(targetPosition.y - position.y))
@@ -880,7 +890,6 @@ public final class CatStateMachine: @unchecked Sendable {
             playbackRate = 1.0
         }
 
-        clipTime += dt * playbackRate
 
         // Priority arbitration: Drag > PendingClick > One-Shot > Scroll Roll > Fascinated Watch > Perch Walk > Busy > Locomotion/Idle
         // Note: during `.walkingToPerch`, we report `.walk` (matching `controller.js` `Z ? "walk" : lA`)
@@ -914,6 +923,36 @@ public final class CatStateMachine: @unchecked Sendable {
         } else {
             selectLocomotionOrIdleClip(isMoving: isChasing)
         }
+
+        return renderSnapshot(dt: dt, playbackRate: playbackRate, isChasing: isChasing, prevYaw: prevYaw)
+    }
+
+    /// Shared tail of `tick`: advances clip time, evaluates & blends the 3D pose, and applies
+    /// gaze follow-through and world-space IK foot pinning before emitting the frame snapshot.
+    private func renderSnapshot(dt: Double, playbackRate: Double, isChasing: Bool, prevYaw: Double) -> CatFrameSnapshot {
+        let prevGround = prevGroundPos ?? screenPosToGroundRig(position)
+        let isRollingNow = (rollStage != .inactive)
+        let instantYawRate = Self.shortestAngleDelta(from: prevYaw, to: yaw) / dt
+
+        // Measure 3D ground-plane velocity for foot-pinning & body-inertia follow-through
+        let curGround = screenPosToGroundRig(position)
+        let gxVel = (curGround.x - prevGround.x) / dt
+        let gzVel = (curGround.z - prevGround.z) / dt
+        // Guard against discontinuous teleport jumps
+        if hypot(curGround.x - prevGround.x, curGround.z - prevGround.z) > 180.0 {
+            resetFootTrackers()
+            groundVelocity = (0, 0)
+        } else {
+            groundVelocity = (gxVel, gzVel)
+        }
+        prevGroundPos = curGround
+        let cYaw = cos(yaw), sYaw = sin(yaw)
+        let fwdVel = groundVelocity.x * sYaw + groundVelocity.z * cYaw
+        let latVel = groundVelocity.x * cYaw - groundVelocity.z * sYaw
+        let instSpeed = hypot(fwdVel, 0.45 * latVel)
+        smoothedGroundSpeed += (instSpeed - smoothedGroundSpeed) * (1.0 - exp(-dt / 0.045))
+
+        clipTime += dt * playbackRate
 
         // 9. Evaluate 3D pose & layer expressive micro-behaviors
         let progress: Double
@@ -1629,4 +1668,218 @@ public final class CatStateMachine: @unchecked Sendable {
     public static func shortestAngleDelta(from: Double, to: Double) -> Double {
         wrapAngle(to - from)
     }
+
+    // MARK: - Desktop Pet Mode (bounded, autonomous, slow-paced)
+
+    private var isPetModeActive: Bool { followMode == .pet && petArea != nil }
+
+    private func resetPetModeState() {
+        activeOneShot = nil
+        pendingClick = nil
+        isDragging = false
+        isLeftMouseDown = false
+        isFascinatedTracking = false
+        isPouncing = false
+        isRunningMode = false
+        runMomentumHold = 0
+        stopRollImmediately()
+        isDrowsySitting = false
+        drowsySitFactor = 0
+        lieDownEyeCap = nil
+        idleDuration = 0
+        perchState = .settled
+        smoothedPointerSpeed = 0
+        petWalkSpeed = 76.0
+        petStage = .settling(remaining: 0.9)
+        if currentClip != .idle && currentClip.loops { switchClip(to: .idle, blendDuration: 0.3) }
+    }
+
+    private func randomPetGoal(in area: CGRect, awayFrom origin: CGPoint) -> CGPoint {
+        let margin: CGFloat = max(18.0, min(area.width, area.height) * 0.14)
+        let inner = area.insetBy(dx: margin, dy: margin)
+        let box = inner.width > 1 && inner.height > 1 ? inner : area
+        var best = CGPoint(x: box.midX, y: box.midY)
+        for _ in 0..<6 {
+            let candidate = CGPoint(
+                x: CGFloat.random(in: box.minX...box.maxX),
+                y: CGFloat.random(in: box.minY...box.maxY)
+            )
+            best = candidate
+            // Prefer a point that is neither right under our feet nor crossing the whole box every time.
+            if hypot(Double(candidate.x - origin.x), Double(candidate.y - origin.y)) > 45.0 {
+                break
+            }
+        }
+        return best
+    }
+
+    /// Picks the next unhurried activity. Weights favor calm, slow actions so the cat feels at home.
+    private func chooseNextPetActivity(area: CGRect) {
+        if (Double.random(in: 0...1) < 0.42) {
+            petStage = .wandering(goal: randomPetGoal(in: area, awayFrom: position))
+            return
+        }
+        // Weighted action menu (weights sum to 100).
+        var pick = Int.random(in: 0..<100)
+        func take(_ weight: Int) -> Bool {
+            if pick < weight { return true }
+            pick -= weight
+            return false
+        }
+        if take(22) {
+            // Sit and watch the world; eyelids grow heavy in the last few seconds.
+            if currentClip != .sit { switchClip(to: .sit, blendDuration: 0.38) }
+            petStage = .sitting(remaining: Double.random(in: 8.0...16.0))
+        } else if take(14) {
+            // Curl up: lie down, sleep for a while, then wake with a stretch.
+            enterLieDown(fromSitting: currentClip == .sit, drowsyFactor: drowsySitFactor)
+            petStage = .fallingAsleep(sleepDuration: Double.random(in: 16.0...30.0))
+        } else if take(14) {
+            triggerOneShot(.meow, interruptible: true, blendDuration: 0.12)
+            pendingCues.append(.meow(pitch: 1.0))
+            petStage = .acting(remaining: CatClip.meow.duration + 2.0)
+        } else if take(13) {
+            triggerOneShot(.stretch, interruptible: true, blendDuration: 0.16)
+            pendingCues.append(.wakeStretch)
+            petStage = .acting(remaining: CatClip.stretch.duration + 2.0)
+        } else if take(8) {
+            triggerOneShot(.leftPaw, interruptible: true, blendDuration: 0.06)
+            pendingCues.append(.pawTap(intensity: 0.65))
+            petStage = .acting(remaining: CatClip.leftPaw.duration + 2.0)
+        } else if take(8) {
+            triggerOneShot(.rightPaw, interruptible: true, blendDuration: 0.06)
+            pendingCues.append(.pawTap(intensity: 0.65))
+            petStage = .acting(remaining: CatClip.rightPaw.duration + 2.0)
+        } else if take(5) {
+            triggerOneShot(.purrAndTurn, interruptible: true, blendDuration: 0.18)
+            pendingCues.append(.purr)
+            petStage = .acting(remaining: CatClip.purrAndTurn.duration + 2.5)
+        } else {
+            // Brief standing pause: look around, ears twitch.
+            if currentClip != .idle { switchClip(to: .idle, blendDuration: 0.3) }
+            petStage = .settling(remaining: Double.random(in: 3.0...6.5))
+        }
+    }
+
+    private func tickPet(dt: Double, area: CGRect) -> CatFrameSnapshot {
+        let prevYaw = yaw
+        previousPointerPosition = pointerPosition
+        smoothedPointerSpeed = 0.0
+        volumeMeowCooldown = max(0, volumeMeowCooldown - dt)
+        if rollStage != .inactive { stopRollImmediately() }
+        isRunningMode = false
+        runMomentumHold = 0
+        isPouncing = false
+        isFascinatedTracking = false
+        isDragging = false
+        pendingClick = nil
+        perchState = .settled
+        targetPosition = position
+
+        // Generic one-shot completion (except lieDown, whose transition belongs to `fallingAsleep`).
+        if let oneShot = activeOneShot, clipTime >= oneShot.duration {
+            activeOneShot = nil
+            if oneShot != .lieDown && !oneShot.loops { switchClip(to: .idle, blendDuration: 0.28) }
+        }
+
+        var isChasing = false
+        var playbackRate: Double = 1.0
+
+        switch petStage {
+        case .wandering(let goal):
+            let dx = Double(goal.x - position.x)
+            let dy = Double(goal.y - position.y)
+            let dist = hypot(dx, dy)
+            // Unhurried stroll inside the box; brisker trot only to get back inside after the area changes.
+            let inside = area.insetBy(dx: 26, dy: 26).contains(position)
+            petWalkSpeed = inside ? 74.0 : 185.0
+            let step = min(dist, petWalkSpeed * dt)
+            if dist > 0.001 {
+                position = CGPoint(x: position.x + CGFloat(dx / dist * step), y: position.y + CGFloat(dy / dist * step))
+            }
+            if dist > 4.0 { targetYaw = atan2(dx, -dy) }
+            isChasing = dist > 7.0
+            if isChasing {
+                if activeOneShot == nil && currentClip != .walk { switchClip(to: .walk, blendDuration: 0.24) }
+                playbackRate = min(1.15, max(0.85, petWalkSpeed / 84.0))
+            } else {
+                petStage = .settling(remaining: Double.random(in: 1.4...4.2))
+                if activeOneShot == nil && currentClip != .idle { switchClip(to: .idle, blendDuration: 0.3) }
+            }
+
+        case .settling(remaining: let remaining):
+            let next = remaining - dt
+            if activeOneShot == nil && currentClip != .idle { switchClip(to: .idle, blendDuration: 0.3) }
+            targetYaw = Self.canonicalRestYaw
+            if next <= 0 {
+                chooseNextPetActivity(area: area)
+            } else {
+                petStage = .settling(remaining: next)
+            }
+
+        case .sitting(let remaining):
+            let next = remaining - dt
+            if activeOneShot == nil && currentClip != .sit { switchClip(to: .sit, blendDuration: 0.32) }
+            targetYaw = Self.canonicalRestYaw
+            // Gently half-close the eyes over the final 7 seconds of a sit.
+            drowsySitFactor = min(0.85, max(0.0, smoothstep(0.0, 7.0, 7.0 - next)))
+            if next <= 0 {
+                petStage = .settling(remaining: Double.random(in: 0.8...2.4))
+            } else {
+                petStage = .sitting(remaining: next)
+            }
+
+        case .fallingAsleep(let sleepDuration):
+            if activeOneShot == nil {
+                switchClip(to: .sleep, blendDuration: 0.25)
+                petStage = .sleeping(remaining: sleepDuration)
+            }
+
+        case .sleeping(let remaining):
+            let next = remaining - dt
+            if activeOneShot == nil && currentClip != .sleep { switchClip(to: .sleep, blendDuration: 0.25) }
+            sleepAnchorPointer = position
+            targetYaw = yaw
+            if next <= 0 {
+                drowsySitFactor = 0
+                triggerOneShot(.wakeUp, interruptible: true, blendDuration: 0.14)
+                pendingCues.append(.wakeStretch)
+                petStage = .acting(remaining: CatClip.wakeUp.duration + 2.0)
+            } else {
+                petStage = .sleeping(remaining: next)
+            }
+
+        case .acting(let remaining):
+            let next = remaining - dt
+            targetYaw = yaw
+            if activeOneShot == nil || next <= 0 {
+                if next <= 0 { activeOneShot = nil }
+                chooseNextPetActivity(area: area)
+            } else {
+                petStage = .acting(remaining: next)
+            }
+
+        case .manualWait:
+            // A menu-bar quick action is playing; let it finish, then return to pet life.
+            targetYaw = yaw
+            if !isDragging && activeOneShot == nil && rollStage == .inactive {
+                if currentClip != .idle { switchClip(to: .idle, blendDuration: 0.25) }
+                petStage = .settling(remaining: Double.random(in: 1.0...2.5))
+            }
+        }
+
+        // Smooth, unhurried turns and hard containment inside the user's area.
+        let yawDelta = Self.shortestAngleDelta(from: yaw, to: targetYaw)
+        yaw = Self.wrapAngle(yaw + yawDelta * (1.0 - exp(-8.0 * dt)))
+        yawVelocity = Self.shortestAngleDelta(from: prevYaw, to: yaw) / dt
+
+        let clampBox = area.insetBy(dx: 26, dy: 26)
+        position = CGPoint(
+            x: min(max(position.x, clampBox.minX), clampBox.maxX),
+            y: min(max(position.y, clampBox.minY), clampBox.maxY)
+        )
+
+        return renderSnapshot(dt: dt, playbackRate: playbackRate, isChasing: isChasing, prevYaw: prevYaw)
+    }
+
 }

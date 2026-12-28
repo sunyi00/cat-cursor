@@ -129,6 +129,7 @@ public enum CatCoat: String, CaseIterable, Codable, Sendable, Identifiable {
 public enum CursorFollowMode: String, CaseIterable, Codable, Sendable, Identifiable {
     case onPointer
     case companion
+    case pet
 
     public var id: String { rawValue }
 
@@ -136,6 +137,7 @@ public enum CursorFollowMode: String, CaseIterable, Codable, Sendable, Identifia
         switch self {
         case .onPointer: return "On cursor"
         case .companion: return "Companion"
+        case .pet: return "Desktop pet"
         }
     }
 
@@ -146,6 +148,8 @@ public enum CursorFollowMode: String, CaseIterable, Codable, Sendable, Identifia
             return .zero
         case .companion:
             return CGPoint(x: 28, y: -22)
+        case .pet:
+            return .zero
         }
     }
 }

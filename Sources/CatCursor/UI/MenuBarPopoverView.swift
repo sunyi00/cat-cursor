@@ -102,6 +102,8 @@ public struct MenuBarPopoverView: View {
     public let onTriggerClip: (CatClip) -> Void
     public let onOpenInspector: () -> Void
     public let onOpenAccessibility: () -> Void
+    public let onPickPetArea: () -> Void
+    public let onResetPetArea: () -> Void
     public let onQuit: () -> Void
 
     private let quickTriggers: [(label: String, icon: String, clip: CatClip)] = [
@@ -252,7 +254,7 @@ public struct MenuBarPopoverView: View {
                         settings.followMode = mode
                     } label: {
                         HStack(spacing: 5) {
-                            Image(systemName: mode == .onPointer ? "cursorarrow" : "cursorarrow.motionlines")
+                            Image(systemName: mode == .onPointer ? "cursorarrow" : (mode == .companion ? "cursorarrow.motionlines" : "cat"))
                                 .font(.system(size: 11, weight: .semibold))
                             Text(mode.displayName)
                                 .font(.system(size: 11, weight: .semibold))
@@ -266,6 +268,54 @@ public struct MenuBarPopoverView: View {
                 }
             }
 
+            if settings.followMode == .pet {
+                Divider().overlay(CatTheme.line)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Roaming area")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(CatTheme.ink)
+                        Spacer()
+                        if let area = settings.petArea {
+                            Text("\(Int(area.width)) x \(Int(area.height))")
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .foregroundStyle(CatTheme.text)
+                        }
+                    }
+                    Button {
+                        onPickPetArea()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "rectangle.dashed")
+                            Text("Draw area on screen")
+                        }
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background(CatTheme.ink, in: Capsule())
+                        .foregroundStyle(CatTheme.paper)
+                    }
+                    .buttonStyle(.plain)
+                    HStack {
+                        Toggle("Show area outline", isOn: $settings.showPetAreaBorder)
+                            .font(.system(size: 11, weight: .medium))
+                            .toggleStyle(.checkbox)
+                        Spacer()
+                        Button("Reset area") {
+                            onResetPetArea()
+                        }
+                        .font(.system(size: 11, weight: .medium))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(CatTheme.text)
+                    }
+                    Text("In Desktop pet mode the cat ignores your cursor and slowly wanders, sits, stretches, meows, and naps inside this box.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(CatTheme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if settings.followMode != .pet {
             HStack(spacing: 6) {
                 Text("Target dot")
                     .font(.system(size: 11, weight: .semibold))
@@ -294,6 +344,7 @@ public struct MenuBarPopoverView: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
             }
         }
         .padding(11)

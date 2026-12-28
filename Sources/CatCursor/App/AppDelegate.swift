@@ -11,6 +11,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let stateMachine = CatStateMachine(initialPosition: NSEvent.mouseLocation)
     private let overlayWindow = CatOverlayWindow()
     private let pointerDotWindow = PointerDotWindow()
+    private let petAreaBorderWindow = PetAreaBorderWindow()
+    private lazy var petAreaPicker = PetAreaPickerWindowController()
     private let inputMonitor = InputMonitor()
     private let volumeMonitor = VolumeMonitor()
     private let soundEngine = SoundEngine()
@@ -51,6 +53,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         soundEngine.stopAll()
         overlayWindow.hide()
         pointerDotWindow.hide()
+        petAreaBorderWindow.update(rect: nil, visible: false)
     }
 
     // MARK: - Menu Bar Setup
@@ -87,6 +90,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onOpenAccessibility: { [weak self] in
                 self?.inputMonitor.openAccessibilitySettings()
+            },
+            onPickPetArea: { [weak self] in
+                guard let self else { return }
+                self.popover.performClose(nil)
+                self.petAreaPicker.begin { [weak self] rect in
+                    guard let self, let rect else { return }
+                    self.settings.petArea = rect
+                    self.settings.followMode = .pet
+                    if !self.settings.isEnabled { self.settings.isEnabled = true }
+                }
+            },
+            onResetPetArea: { [weak self] in
+                guard let self else { return }
+                let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+                if let vf = screen?.visibleFrame {
+                    self.settings.petArea = AppSettings.defaultPetArea(visibleFrame: vf)
+                }
             },
             onQuit: {
                 NSApp.terminate(nil)
@@ -130,6 +150,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             reactToShake: settings.reactToShake,
             reactToScroll: settings.reactToScroll,
             idleSleepEnabled: settings.idleSleepEnabled
+        )
+        if settings.followMode == .pet && settings.petArea == nil {
+            let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+            if let vf = screen?.visibleFrame {
+                settings.petArea = AppSettings.defaultPetArea(visibleFrame: vf)
+            }
+        }
+        stateMachine.petArea = settings.followMode == .pet ? settings.petArea : nil
+        petAreaBorderWindow.update(
+            rect: settings.petArea,
+            visible: settings.isEnabled && settings.followMode == .pet && settings.showPetAreaBorder
         )
         statusItem?.button?.image = MenuBarIconRenderer.makeMenuBarTemplateIcon(isPaused: !settings.isEnabled)
         if settings.isEnabled {
@@ -241,7 +272,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         pointerDotWindow.update(
             pointerScreenPos: pointer,
             style: settings.pointerDotStyle,
-            enabled: settings.isEnabled
+            enabled: settings.isEnabled && settings.followMode != .pet
         )
     }
 }
