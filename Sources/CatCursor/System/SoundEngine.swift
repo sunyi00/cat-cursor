@@ -222,6 +222,7 @@ public final class SoundEngine {
         case .tuxedo: return 1.04
         case .white: return 1.08
         case .gray: return 0.96
+        case .dayu: return 1.10
         }
     }
 

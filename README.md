@@ -44,7 +44,7 @@
 - **Real-Time 3D Procedural Rig & SDF Sticker Renderer**: No pre-baked video sprites. Every frame is solved from an analytic 3D skeleton with 2-bone leg IK, a 12-segment tail, and 9-part Signed Distance Field (SDF) metaball blending, extracted via Marching Squares into a crisp Retina die-cut white sticker silhouette.
 - **17 Expressive Animations**: `Idle`, `Walk`, `Run`, `Sit`, `Loading`, `Lie down`, `Sleep`, `Wake up`, `Left paw`, `Right paw`, `Both paws`, `Drag`, `Spin and fall`, `Purr and turn`, `Stretch`, `Meow`, and `Roll`.
 - **Rich Real-Time Desktop Physics**: Smooth 360° cursor pursuit with Walk/Run hysteresis and turn banking, far-click dash lunges, planted laser head-tracking + pounce, 3-stage scroll rolling inertia, system volume `MEOW!`, canonical upper-right perch settling, and idle nap progression with asymmetric desk-bump deadzones.
-- **5 Coat Palettes & Pitch-Scaled Audio**: Switch between `Black`, `Orange`, `Tuxedo`, `Snow`, and `Tabby`, each paired with coat-tuned playback pitch across 14 bundled cat MP3 recordings on `AVAudioEngine`.
+- **6 Coat Palettes & Pitch-Scaled Audio**: Switch between `Black`, `Orange`, `Tuxedo`, `Snow`, `Tabby`, and `Dayu`, each paired with coat-tuned playback pitch across 14 bundled cat MP3 recordings on `AVAudioEngine`.
 - **Native Menu Bar & Mechanism Inspector**: Lives quietly in the macOS Menu Bar (`⌘⌥P` to pause/resume anytime) and includes a full 3-tab **Mechanism & Sprites** window with an interactive yarn-ball Playground, 17-clip Sprite Sheet browser, and 360° orbitable bone inspector.
 
 ---
@@ -69,17 +69,17 @@
 
 ---
 
-## Five Coat Palettes
+## Six Coat Palettes
 
 <div align="center">
-  <img src="docs/media/coats-showcase.gif" alt="Five coat palettes: Black, Orange, Tuxedo, Snow, Tabby" width="840" />
+  <img src="docs/media/coats-showcase.gif" alt="Six coat palettes: Black, Orange, Tuxedo, Snow, Tabby, Dayu" width="840" />
 </div>
 
 <br />
 
-- **Coats**: `Black` (amber ring eyes), `Orange` (warm tabby stripes), `Tuxedo` (midnight coat), `Snow` (ice blue eyes), and `Tabby` (silver stripes).
+- **Coats**: `Black` (amber ring eyes), `Orange` (warm tabby stripes), `Tuxedo` (midnight coat), `Snow` (ice blue eyes), `Tabby` (silver stripes), and `Dayu` (deep smoke-black shorthair with golden slit-pupil eyes, faint tabby ghost stripes, and small rounded fold-tilted ears).
 - **Scale & Positioning**: Continuous size slider from `60%` to `160%`, `On cursor` paw-hotspot pinning or `Companion` offset mode, and an independent zero-lag target pointer dot (`Off`, `Dot`, or glowing red `Laser`).
-- **Coat-Tuned Voice Pitch**: `AVAudioEngine` scales varispeed playback rate per coat (`Black 1.06x`, `Orange 0.88x`, `Tuxedo 1.04x`, `Snow 1.08x`, `Tabby 0.96x`) with natural pitch jitter and smooth exponential loop crossfades.
+- **Coat-Tuned Voice Pitch**: `AVAudioEngine` scales varispeed playback rate per coat (`Black 1.06x`, `Orange 0.88x`, `Tuxedo 1.04x`, `Snow 1.08x`, `Tabby 0.96x`, `Dayu 1.10x`) with natural pitch jitter and smooth exponential loop crossfades.
 
 ---
 
