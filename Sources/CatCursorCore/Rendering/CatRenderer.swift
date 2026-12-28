@@ -13,6 +13,12 @@ public struct CatPalette: Sendable {
     public let stripe: CGColor?
     public let mouth: CGColor
     public let sticker: CGColor
+    /// Extra forward pitch (radians) folded into both ear tips, for lop-eared coats.
+    public var earFoldPitch: Double = 0
+    /// Extra outward splay (radians) folded into both ear tips, widening the ear stance.
+    public var earFoldSplay: Double = 0
+    /// Uniform ear size multiplier (< 1 shortens and slims the ears for small rounded tips).
+    public var earScale: Double = 1
 
     private static func hex(_ rgb: UInt32, alpha: CGFloat = 1.0) -> CGColor {
         let r = CGFloat((rgb >> 16) & 0xFF) / 255.0
@@ -94,6 +100,23 @@ public struct CatPalette: Sendable {
                 stripe: hex(0x4E535E),
                 mouth: hex(0x8F2D3A),
                 sticker: hex(0xF6F6F3)
+            )
+        case .dayu:
+            // Deep smoke-black American Shorthair with golden eyes and slightly folded ears.
+            return CatPalette(
+                fur: hex(0x191A1F),
+                rim: hex(0x6B707C),
+                eye: hex(0xEFBE4A),
+                lid: hex(0xEFBE4A),
+                pupil: hex(0x201708),
+                spinLight: (255, 255, 255),
+                spinDark: (74, 76, 86),
+                stripe: hex(0x0E0F13),
+                mouth: hex(0xA32A38),
+                sticker: hex(0xF6F6F3),
+                earFoldPitch: 78.0 * .pi / 180.0,
+                earFoldSplay: 48.0 * .pi / 180.0,
+                earScale: 0.72
             )
         }
     }
@@ -312,7 +335,7 @@ private final class RigWorkspace {
         return idx
     }
 
-    func buildEllipsoids(rig: SolvedCatRig, pose: CatPose, hi: Bool) {
+    func buildEllipsoids(rig: SolvedCatRig, pose: CatPose, hi: Bool, earScale: Double = 1.0) {
         count = 0
         spans.removeAll(keepingCapacity: true)
 
@@ -459,7 +482,7 @@ private final class RigWorkspace {
             startIdx = count
             for d in 0..<earSteps {
                 let u = Double(d) / Double(earSteps - 1)
-                let wa = CatRigSpec.earH * (0.4 * u + 0.6 * u * u)
+                let wa = CatRigSpec.earH * (0.4 * u + 0.6 * u * u) * earScale
                 let sl = CatRigSolver.earSlice(side: side, ear: earParam, depth: wa)
                 let ca = cos(sl.a), sa = sin(sl.a)
                 let cb = cos(sl.b), sb = sin(sl.b)
@@ -479,7 +502,7 @@ private final class RigWorkspace {
                     partId,
                     rig.headPoint(sl.x, sl.y, sl.z),
                     earAxis(1, 0, 0), earAxis(0, 1, 0), earAxis(0, 0, 1),
-                    sl.hw, 1.0 + 0.03 * wa, sl.th
+                    sl.hw * earScale, 1.0 + 0.03 * wa, sl.th * earScale
                 )
             }
             spans.append(Span(part: partId, a: startIdx, b: count - 1, rim: 3))
@@ -986,6 +1009,11 @@ public enum CatRenderer {
         pose.root.yaw += yaw
 
         let palette = CatPalette.palette(for: options.coat)
+        // Coat-level ear shaping (e.g. Dayu's slightly folded ear tips).
+        pose.earL.pitch += palette.earFoldPitch
+        pose.earR.pitch += palette.earFoldPitch
+        pose.earL.splay += palette.earFoldSplay
+        pose.earR.splay += palette.earFoldSplay
         let rigScale = CatProjection.rigScale(for: pixelsPerUnit)
         let anchorX = rect.midX
         let anchorY = rect.midY - CGFloat(pixelsPerUnit * CatProjection.renderAnchorYFactor)
@@ -1017,7 +1045,7 @@ public enum CatRenderer {
         // Solve 3D skeleton IK & build initial low-res ellipsoids for ground shadow
         let rig = CatRigSolver.solve(pose)
         let ws = RigWorkspace.current()
-        ws.buildEllipsoids(rig: rig, pose: pose, hi: false)
+        ws.buildEllipsoids(rig: rig, pose: pose, hi: false, earScale: palette.earScale)
 
         // 1. Multi-layer projected 3D ellipsoid ground shadow (`Aq`)
         if options.showShadow {
@@ -1029,7 +1057,7 @@ public enum CatRenderer {
 
         // 3. Hi-res ellipsoids (if high scale) + support projection + 9-part SDF metaball blend
         if hi {
-            ws.buildEllipsoids(rig: rig, pose: pose, hi: true)
+            ws.buildEllipsoids(rig: rig, pose: pose, hi: true, earScale: palette.earScale)
         }
         ws.projectSupports(dirStep: dirStep)
         ws.evaluateSDF(scale: effScale, dirStep: dirStep, rig: rig, pose: pose)

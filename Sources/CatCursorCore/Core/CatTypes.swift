@@ -109,6 +109,7 @@ public enum CatCoat: String, CaseIterable, Codable, Sendable, Identifiable {
     case tuxedo
     case white
     case gray
+    case dayu
 
     public var id: String { rawValue }
 
@@ -119,6 +120,7 @@ public enum CatCoat: String, CaseIterable, Codable, Sendable, Identifiable {
         case .tuxedo: return "Tuxedo"
         case .white: return "Snow"
         case .gray: return "Tabby"
+        case .dayu: return "Dayu"
         }
     }
 }

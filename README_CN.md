@@ -44,7 +44,7 @@
 - **实时 3D 解析 IK 骨架与 SDF 贴纸渲染**：并非静态贴图帧，而是每帧由 3D 关节骨架、四肢 2-Bone IK、12 节柔性尾巴与 9 部件有向距离场（SDF）融球实时求值，经 Marching Squares 提取矢量轮廓，呈现 Retina 级高清白色贴纸描边。
 - **17 段程序化猫咪动画**：完整涵盖 `Idle`、`Walk`、`Run`、`Sit`、`Loading`、`Lie down`、`Sleep`、`Wake up`、`Left paw`、`Right paw`、`Both paws`、`Drag`、`Spin and fall`、`Purr and turn`、`Stretch`、`Meow` 与 `Roll`。
 - **细腻的桌面物理交互引擎**：跨多屏 / Spaces / 全屏应用流畅追逐（含 Walk/Run 滞回切换与转弯侧倾）、远距离点击疾跑扑拍、逗猫棒式定身转头追踪 + 突袭猛扑、三段式滚轮 3D 翻滚惯性、系统音量联动 `MEOW!`、静止自动绕行回归经典 `-45°` 栖息位，以及带防误触死区的闲置入睡循环。
-- **5 套毛色与分毛色变调原声**：内置 `Black`、`Orange`、`Tuxedo`、`Snow`、`Tabby` 五款毛色，搭配 `AVAudioEngine` 播放 14 个原生猫声 MP3 资源并按毛色自动调节音高。
+- **6 套毛色与分毛色变调原声**：内置 `Black`、`Orange`、`Tuxedo`、`Snow`、`Tabby`、`Dayu` 六款毛色，搭配 `AVAudioEngine` 播放 14 个原生猫声 MP3 资源并按毛色自动调节音高。
 - **原生菜单栏控制 & 机制检视器**：常驻 macOS 菜单栏（全局快捷键 `⌘⌥P` 随时暂停/恢复），并内置三标签 **Mechanism & Sprites** 窗口，集成了物理毛线球沙盒、17 段精灵表浏览器与 360° 骨骼可视化转盘。
 
 ---
@@ -72,14 +72,14 @@
 ## 五款毛色与个性化外观
 
 <div align="center">
-  <img src="docs/media/coats-showcase.gif" alt="五款猫咪毛色展示：Black、Orange、Tuxedo、Snow、Tabby" width="840" />
+  <img src="docs/media/coats-showcase.gif" alt="六款猫咪毛色展示：Black、Orange、Tuxedo、Snow、Tabby、Dayu" width="840" />
 </div>
 
 <br />
 
-- **五种毛色**：`Black`（琥珀圆环眼黑猫）、`Orange`（暖橘条纹猫）、`Tuxedo`（暗夜礼服猫）、`Snow`（冰蓝眼雪白猫）以及 `Tabby`（银灰虎斑猫）。
+- **六种毛色**：`Black`（琥珀圆环眼黑猫）、`Orange`（暖橘条纹猫）、`Tuxedo`（暗夜礼服猫）、`Snow`（冰蓝眼雪白猫）、`Tabby`（银灰虎斑猫）以及 `Dayu`（深烟黑色美短，金色竖瞳、淡淡虎斑暗纹、圆小折耳）。
 - **尺寸与追随模式**：支持 `60%–160%` 自由缩放、提供 `On cursor`（前爪精准对齐点击热点）与 `Companion`（偏置伴随）两种模式，以及独立零延迟目标点样式（`Off` / 经典黑白 `Dot` / 发光红点 `Laser`）。
-- **分毛色音调引擎**：`AVAudioEngine` 根据不同毛色自动应用变速变调倍率（`Black 1.06x`、`Orange 0.88x`、`Tuxedo 1.04x`、`Snow 1.08x`、`Tabby 0.96x`），并配合自然音高抖动与指数平滑循环淡入淡出。
+- **分毛色音调引擎**：`AVAudioEngine` 根据不同毛色自动应用变速变调倍率（`Black 1.06x`、`Orange 0.88x`、`Tuxedo 1.04x`、`Snow 1.08x`、`Tabby 0.96x`、`Dayu 1.10x`），并配合自然音高抖动与指数平滑循环淡入淡出。
 
 ---
 
