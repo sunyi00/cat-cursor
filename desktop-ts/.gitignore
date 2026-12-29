@@ -1,0 +1,7 @@
+node_modules/
+dist/
+release/
+tools/win-hook-helper/bin/
+tools/win-hook-helper/obj/
+tools/win-hook-helper/publish/
+*.log

@@ -216,6 +216,12 @@ cat-cursor/
 
 ---
 
+## Windows 11 Version (`desktop-ts/`)
+
+A TypeScript + Electron port of CatCursor for Windows 11 x64 lives in [`desktop-ts/`](desktop-ts/README.md). It shares the same 1:1 procedural IK, SDF metaball renderer, 17 animation clips, six coats (including Dayu), sound effects, and Desktop pet roaming mode, plus a native global mouse/volume hook helper. CI builds an NSIS installer and a portable `.exe` on GitHub Actions — see [`desktop-ts/README.md`](desktop-ts/README.md) for download and build instructions.
+
+---
+
 ## Inspiration & License
 
 Inspired by the charming web experience **Cat cursor** (`cat-cursor-xi.vercel.app`), re-engineered from the ground up as a native macOS desktop companion in pure Swift.

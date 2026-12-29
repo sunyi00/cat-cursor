@@ -1,0 +1,25 @@
+{
+  "name": "cat-cursor-desktop",
+  "version": "0.1.0",
+  "description": "Desktop pet cat (TypeScript + Electron port of CatCursor)",
+  "private": true,
+  "main": "dist/main/index.js",
+  "author": "sunyi00",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "bundle": "node scripts/build.mjs",
+    "start": "npm run bundle && electron .",
+    "pack:win": "npm run bundle && electron-builder --win --x64 --config electron-builder.yml --publish never",
+    "pack:dir": "npm run bundle && electron-builder --dir --config electron-builder.yml --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}
