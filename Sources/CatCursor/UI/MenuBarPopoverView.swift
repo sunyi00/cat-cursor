@@ -98,6 +98,7 @@ public final class CatStaticCanvasView: NSView {
 /// Primary macOS Menu Bar control panel for Cat cursor.
 public struct MenuBarPopoverView: View {
     @ObservedObject public var settings: AppSettings
+    @ObservedObject public var petAgentController: PetAgentController
     public let isAccessibilityTrusted: Bool
     public let onTriggerClip: (CatClip) -> Void
     public let onOpenInspector: () -> Void
@@ -116,6 +117,19 @@ public struct MenuBarPopoverView: View {
     ]
 
     public var body: some View {
+        Group {
+            if settings.followMode == .pet {
+                ScrollView { contentStack }
+                    .frame(width: 342, height: 720)
+            } else {
+                contentStack
+            }
+        }
+        .background(CatTheme.ground)
+        .foregroundStyle(CatTheme.ink)
+    }
+
+    private var contentStack: some View {
         VStack(spacing: 12) {
             headerSection
             coatSection
@@ -125,9 +139,6 @@ public struct MenuBarPopoverView: View {
             footerSection
         }
         .padding(14)
-        .frame(width: 342)
-        .background(CatTheme.ground)
-        .foregroundStyle(CatTheme.ink)
     }
 
     // MARK: - Header
@@ -313,6 +324,9 @@ public struct MenuBarPopoverView: View {
                         .foregroundStyle(CatTheme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
+                Divider().overlay(CatTheme.line)
+                PetAgentSectionView(controller: petAgentController, settings: settings)
             }
 
             if settings.followMode != .pet {

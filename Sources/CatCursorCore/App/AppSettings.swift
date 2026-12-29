@@ -22,6 +22,8 @@ public final class AppSettings: ObservableObject {
         static let showBones = "catcursor.showBones"
         static let petArea = "catcursor.petArea"
         static let showPetAreaBorder = "catcursor.showPetAreaBorder"
+        static let petAgentQuestion = "catcursor.petAgentQuestion"
+        static let petAgentCorpusPath = "catcursor.petAgentCorpusPath"
     }
 
     @Published public var isEnabled: Bool {
@@ -89,6 +91,14 @@ public final class AppSettings: ObservableObject {
         didSet { defaults.set(showPetAreaBorder, forKey: Keys.showPetAreaBorder) }
     }
 
+    @Published public var petAgentQuestion: String {
+        didSet { defaults.set(petAgentQuestion, forKey: Keys.petAgentQuestion) }
+    }
+
+    @Published public var petAgentCorpusPath: String {
+        didSet { defaults.set(petAgentCorpusPath, forKey: Keys.petAgentCorpusPath) }
+    }
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.isEnabled = defaults.object(forKey: Keys.isEnabled) as? Bool ?? true
@@ -116,6 +126,9 @@ public final class AppSettings: ObservableObject {
             self.petArea = nil
         }
         self.showPetAreaBorder = defaults.object(forKey: Keys.showPetAreaBorder) as? Bool ?? true
+        self.petAgentQuestion = defaults.string(forKey: Keys.petAgentQuestion)
+            ?? "main findings limitations overview"
+        self.petAgentCorpusPath = defaults.string(forKey: Keys.petAgentCorpusPath) ?? ""
     }
 
     /// Default roaming box centered horizontally in the lower third of a screen's visible frame.
