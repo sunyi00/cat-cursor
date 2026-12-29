@@ -1,0 +1,28 @@
+appId: com.sunyi00.catcursor
+productName: CatCursor
+copyright: Copyright (c) 2026 sunyi00
+npmRebuild: false
+nodeGypRebuild: false
+asar: true
+files:
+  - dist/**/*
+  - package.json
+extraResources:
+  - from: tools/win-hook-helper/publish/CatCursorHook.exe
+    to: hook/CatCursorHook.exe
+directories:
+  output: release
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: CatCursor

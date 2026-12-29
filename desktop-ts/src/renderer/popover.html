@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>CatCursor</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #f2f2f4; background: #1b1b20; user-select: none; }
+    body { padding: 14px 16px 12px; border-radius: 14px; }
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .title { font-size: 15px; font-weight: 600; letter-spacing: 0.2px; }
+    .subtitle { font-size: 11px; color: #9d9da8; margin-top: 2px; }
+    .section { margin-bottom: 12px; }
+    .label { font-size: 11px; font-weight: 600; color: #a6a6b2; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .coats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .coat { display: flex; align-items: center; gap: 7px; padding: 7px 8px; border-radius: 8px; background: #27272f; border: 1px solid transparent; cursor: pointer; font-size: 12px; color: #ececf0; }
+    .coat:hover { background: #30303b; }
+    .coat.active { border-color: #efbe4a; background: #2f2c23; }
+    .swatch { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; border: 2px solid #efbe4a; }
+    .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .seg button, .btn { padding: 7px 6px; border-radius: 8px; border: 1px solid transparent; background: #27272f; color: #e8e8ee; font-size: 11.5px; cursor: pointer; }
+    .seg button:hover, .btn:hover { background: #32323d; }
+    .seg button.active { background: #3b3320; border-color: #efbe4a; color: #f7d783; }
+    .btn.primary { background: #3b3320; border-color: rgba(239,190,74,0.6); color: #f7d783; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; font-size: 12px; color: #dcdce4; }
+    .row input[type="range"] { flex: 1; accent-color: #efbe4a; }
+    .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+    .checks label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d5d5de; cursor: pointer; }
+    input[type="checkbox"] { accent-color: #efbe4a; margin: 0; }
+    .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .pet-box { background: #232329; border-radius: 10px; padding: 9px 10px; margin-bottom: 12px; }
+    .pet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .hint { font-size: 10.5px; color: #8d8d99; line-height: 1.35; margin-top: 6px; }
+    .footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #2e2e37; padding-top: 10px; margin-top: 4px; }
+    .toggle { position: relative; width: 34px; height: 19px; background: #3b3b45; border-radius: 999px; cursor: pointer; transition: background 0.15s; }
+    .toggle.on { background: #efbe4a; }
+    .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+    .toggle.on::after { transform: translateX(15px); }
+    #petSection { display: none; }
+    #petSection.visible { display: block; }
+    button.danger { color: #ff9c9c; background: #2c2226; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">CatCursor</div>
+      <div class="subtitle" id="statusText">Following your cursor</div>
+    </div>
+    <div id="enabledToggle" class="toggle on" title="Pause / Resume"></div>
+  </div>
+
+  <div class="section">
+    <div class="label">Coat</div>
+    <div class="coats" id="coats"></div>
+  </div>
+
+  <div class="section">
+    <div class="label">Size <span id="sizeVal">1.00×</span></div>
+    <div class="row"><input id="sizeScale" type="range" min="0.6" max="1.6" step="0.05" /></div>
+  </div>
+
+  <div class="section">
+    <div class="label">Follow mode</div>
+    <div class="seg" id="modes"></div>
+  </div>
+
+  <div id="petSection" class="pet-box">
+    <div class="label" style="margin-bottom:2px">Desktop pet area</div>
+    <div class="pet-btns">
+      <button class="btn primary" id="pickAreaBtn">Draw area</button>
+      <button class="btn" id="resetAreaBtn">Reset area</button>
+    </div>
+    <div class="row"><span>Show area outline</span><input type="checkbox" id="showPetAreaBorder" /></div>
+    <div class="hint">Your cat wanders, sits, stretches, and naps inside the box. Press Ctrl+Alt+P to toggle pet mode.</div>
+  </div>
+
+  <div class="section">
+    <div class="label">Pointer dot</div>
+    <div class="seg" id="dotModes"></div>
+  </div>
+
+  <div class="section">
+    <div class="row"><span>Sound</span><input type="checkbox" id="soundEnabled" /></div>
+    <div class="row"><input id="soundVolume" type="range" min="0" max="1" step="0.05" /></div>
+  </div>
+
+  <div class="section">
+    <div class="label">Behavior</div>
+    <div class="checks">
+      <label><input type="checkbox" id="reactToVolume" />Volume</label>
+      <label><input type="checkbox" id="reactToShake" />Shake</label>
+      <label><input type="checkbox" id="reactToScroll" />Scroll roll</label>
+      <label><input type="checkbox" id="idleSleepEnabled" />Idle sleep</label>
+      <label><input type="checkbox" id="showBones" />Show bones</label>
+      <label><input type="checkbox" id="launchAtLogin" />Launch at login</label>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="label">Quick tricks</div>
+    <div class="quick" id="quick"></div>
+  </div>
+
+  <div class="footer">
+    <span style="font-size:11px;color:#8d8d99">Ctrl+Alt+P · Pet mode</span>
+    <button class="btn danger" id="quitBtn">Quit</button>
+  </div>
+
+  <script src="popover.js"></script>
+</body>
+</html>
