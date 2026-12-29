@@ -170,6 +170,33 @@ public final class CatStateMachine: @unchecked Sendable {
     private var petStage: PetStage = .settling(remaining: 1.0)
     private var petWalkSpeed: Double = 76.0
 
+    /// Non-nil while a Pet Agent run drives the cat's motion in Desktop pet mode.
+    public var petAgentCue: PetAgentEmbodimentCue? {
+        didSet {
+            guard petAgentCue != oldValue else { return }
+            petAgentGoal = nil
+            petAgentDwell = 0
+            petAgentActionCooldown = 0
+            drowsySitFactor = 0
+            switch petAgentCue {
+            case .celebrating:
+                triggerOneShot(.purrAndTurn, interruptible: true, blendDuration: 0.16)
+                pendingCues.append(.purr)
+                pendingCues.append(.meow(pitch: 1.12))
+            case .searching:
+                if activeOneShot == nil, currentClip != .idle, currentClip != .walk {
+                    switchClip(to: .idle, blendDuration: 0.25)
+                }
+            default:
+                break
+            }
+        }
+    }
+
+    private var petAgentGoal: CGPoint?
+    private var petAgentDwell: Double = 0
+    private var petAgentActionCooldown: Double = 0
+
     private var followMode: CursorFollowMode = .onPointer
     private var pixelsPerUnit: Double = 34.0
     private var clock: Double = 0.0
@@ -1785,6 +1812,9 @@ public final class CatStateMachine: @unchecked Sendable {
         var isChasing = false
         var playbackRate: Double = 1.0
 
+        if let cue = petAgentCue {
+            (isChasing, playbackRate) = tickPetAgentBehavior(dt: dt, area: area, cue: cue)
+        } else {
         switch petStage {
         case .wandering(let goal):
             let dx = Double(goal.x - position.x)
@@ -1867,6 +1897,7 @@ public final class CatStateMachine: @unchecked Sendable {
                 petStage = .settling(remaining: Double.random(in: 1.0...2.5))
             }
         }
+        }
 
         // Smooth, unhurried turns and hard containment inside the user's area.
         let yawDelta = Self.shortestAngleDelta(from: yaw, to: targetYaw)
@@ -1880,6 +1911,115 @@ public final class CatStateMachine: @unchecked Sendable {
         )
 
         return renderSnapshot(dt: dt, playbackRate: playbackRate, isChasing: isChasing, prevYaw: prevYaw)
+    }
+
+    /// Drives cat motion from Pet Agent graph/loop/gate state, bounded by the pet roaming box.
+    private func tickPetAgentBehavior(
+        dt: Double,
+        area: CGRect,
+        cue: PetAgentEmbodimentCue
+    ) -> (isChasing: Bool, playbackRate: Double) {
+        drowsySitFactor = 0
+
+        func walkToward(_ goal: CGPoint, speed: Double, rate: Double) -> (Bool, Double) {
+            let dx = Double(goal.x - position.x)
+            let dy = Double(goal.y - position.y)
+            let dist = hypot(dx, dy)
+            let step = min(dist, speed * dt)
+            if dist > 0.001 {
+                position = CGPoint(x: position.x + CGFloat(dx / dist * step), y: position.y + CGFloat(dy / dist * step))
+            }
+            if dist > 4.0 { targetYaw = atan2(dx, -dy) }
+            let moving = dist > 7.0
+            if moving {
+                if activeOneShot == nil && currentClip != .walk { switchClip(to: .walk, blendDuration: 0.24) }
+            } else if activeOneShot == nil && currentClip != .idle {
+                switchClip(to: .idle, blendDuration: 0.3)
+            }
+            return (moving, rate)
+        }
+
+        switch cue {
+        case .searching:
+            if petAgentDwell > 0 {
+                petAgentDwell -= dt
+                if activeOneShot == nil && currentClip != .idle { switchClip(to: .idle, blendDuration: 0.3) }
+                targetYaw = Self.canonicalRestYaw + 0.3 * sin(clock * 1.4)
+                return (false, 1.0)
+            }
+            let goal = petAgentGoal ?? randomPetGoal(in: area, awayFrom: position)
+            petAgentGoal = goal
+            let result = walkToward(goal, speed: 88.0, rate: 1.02)
+            if !result.0 {
+                petAgentGoal = nil
+                petAgentDwell = 0.9
+            }
+            return result
+
+        case .challenging:
+            petAgentActionCooldown = max(0, petAgentActionCooldown - dt)
+            if let goal = petAgentGoal, petAgentDwell > 0 {
+                petAgentDwell -= dt
+                let result = walkToward(goal, speed: 92.0, rate: 1.05)
+                if !result.0 { petAgentDwell = 0 }
+                return result
+            }
+            // Bat at counter-evidence with alternating paws.
+            if activeOneShot == nil, petAgentActionCooldown <= 0 {
+                let clip: CatClip = Bool.random() ? .leftPaw : .rightPaw
+                triggerOneShot(clip, interruptible: true, blendDuration: 0.06)
+                pendingCues.append(.pawTap(intensity: 0.72))
+                petAgentActionCooldown = 1.5
+            }
+            if activeOneShot == nil {
+                targetYaw = Self.canonicalRestYaw
+            }
+            return (false, 1.0)
+
+        case .synthesizing:
+            if activeOneShot == nil && currentClip != .sit { switchClip(to: .sit, blendDuration: 0.32) }
+            targetYaw = Self.canonicalRestYaw
+            return (false, 1.0)
+
+        case .repairing:
+            if petAgentDwell > 0 {
+                petAgentDwell -= dt
+                if activeOneShot == nil && currentClip != .idle { switchClip(to: .idle, blendDuration: 0.25) }
+                return (false, 1.0)
+            }
+            let goal = petAgentGoal ?? randomPetGoal(in: area, awayFrom: position)
+            petAgentGoal = goal
+            let result = walkToward(goal, speed: 126.0, rate: 1.2)
+            if !result.0 {
+                petAgentGoal = nil
+                petAgentDwell = 0.25
+            }
+            return result
+
+        case .awaitingApproval:
+            let frontSpot = CGPoint(x: area.midX, y: area.minY + area.height * 0.28)
+            let dist = hypot(Double(frontSpot.x - position.x), Double(frontSpot.y - position.y))
+            if petAgentDwell < 900 {
+                if dist > 6.0 {
+                    petAgentDwell += dt
+                    if petAgentDwell < 12.0 { return walkToward(frontSpot, speed: 92.0, rate: 1.05) }
+                }
+                petAgentDwell = 999
+            }
+            if activeOneShot == nil && currentClip != .sit { switchClip(to: .sit, blendDuration: 0.32) }
+            targetYaw = Self.canonicalRestYaw + 0.16 * sin(clock * 0.9)
+            return (false, 1.0)
+
+        case .celebrating:
+            if activeOneShot == nil && currentClip != .sit { switchClip(to: .sit, blendDuration: 0.3) }
+            targetYaw = Self.canonicalRestYaw + 0.22 * sin(clock * 1.6)
+            return (false, 1.0)
+
+        case .blocked, .exhausted:
+            if activeOneShot == nil && currentClip != .sleep { switchClip(to: .sleep, blendDuration: 0.6) }
+            targetYaw = yaw
+            return (false, 1.0)
+        }
     }
 
 }

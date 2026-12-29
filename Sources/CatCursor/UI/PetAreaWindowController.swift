@@ -31,16 +31,20 @@ public final class PetAreaBorderWindow {
         panel.contentView = borderView
     }
 
-    public func update(rect: CGRect?, visible: Bool) {
+    public func update(rect: CGRect?, visible: Bool, statusText: String? = nil) {
         guard visible, let rect else {
             if panel.isVisible { panel.orderOut(nil) }
             return
         }
         // Draw slightly inside the logical boundary so the border never clips.
         let box = rect.insetBy(dx: 4, dy: 4)
+        let statusChanged = borderView.statusText != statusText
+        borderView.statusText = statusText
         if panel.frame != box {
             panel.setFrame(box, display: true)
             borderView.frame = NSRect(origin: .zero, size: box.size)
+            borderView.needsDisplay = true
+        } else if statusChanged {
             borderView.needsDisplay = true
         }
         if !panel.isVisible { panel.orderFrontRegardless() }
@@ -48,6 +52,8 @@ public final class PetAreaBorderWindow {
 }
 
 private final class PetAreaBorderView: NSView {
+    var statusText: String?
+
     override var isOpaque: Bool { false }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -66,6 +72,32 @@ private final class PetAreaBorderView: NSView {
         ctx.setLineDash(phase: 0, lengths: [7, 6])
         ctx.strokePath()
         ctx.restoreGState()
+
+        if let text = statusText, !text.isEmpty {
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+                .foregroundColor: NSColor.white
+            ]
+            let textSize = (text as NSString).size(withAttributes: attrs)
+            let pillWidth = min(bounds.width - 24, textSize.width + 24)
+            let pill = NSRect(
+                x: bounds.midX - pillWidth * 0.5,
+                y: bounds.maxY - 34,
+                width: pillWidth,
+                height: 24
+            )
+            ctx.saveGState()
+            let pillPath = CGPath(roundedRect: pill, cornerWidth: 12, cornerHeight: 12, transform: nil)
+            ctx.addPath(pillPath)
+            ctx.setFillColor(CGColor(srgbRed: 0.08, green: 0.08, blue: 0.1, alpha: 0.86))
+            ctx.fillPath()
+            ctx.restoreGState()
+            let drawText = text as NSString
+            drawText.draw(
+                at: CGPoint(x: pill.minX + 12, y: pill.minY + (24 - textSize.height) * 0.5),
+                withAttributes: attrs
+            )
+        }
     }
 }
 

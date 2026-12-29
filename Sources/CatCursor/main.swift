@@ -24,6 +24,10 @@ private func handleUtilityFlagsIfPresent() -> Bool {
         exportSettleTransitionStrip(to: args[idx + 1])
         return true
     }
+    if let idx = args.firstIndex(of: "--render-pet-agent-qa"), idx + 1 < args.count {
+        PetAgentQA.run(to: args[idx + 1])
+        return true
+    }
     if args.contains("--verify-audio") {
         let engine = SoundEngine()
         let loaded = engine.loadedAssetCount
