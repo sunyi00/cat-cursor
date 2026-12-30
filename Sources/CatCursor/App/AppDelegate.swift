@@ -13,7 +13,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let pointerDotWindow = PointerDotWindow()
     private let petAreaBorderWindow = PetAreaBorderWindow()
     private lazy var petAreaPicker = PetAreaPickerWindowController()
-    private lazy var petAgentController = PetAgentController(settings: settings)
     private let inputMonitor = InputMonitor()
     private let volumeMonitor = VolumeMonitor()
     private let soundEngine = SoundEngine()
@@ -77,7 +76,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private func refreshPopoverContent() {
         let view = MenuBarPopoverView(
             settings: settings,
-            petAgentController: petAgentController,
             isAccessibilityTrusted: inputMonitor.isAccessibilityTrusted,
             onTriggerClip: { [weak self] clip in
                 guard let self else { return }
@@ -162,8 +160,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         stateMachine.petArea = settings.followMode == .pet ? settings.petArea : nil
         petAreaBorderWindow.update(
             rect: settings.petArea,
-            visible: settings.isEnabled && settings.followMode == .pet && settings.showPetAreaBorder,
-            statusText: petAgentController.statusBanner
+            visible: settings.isEnabled && settings.followMode == .pet && settings.showPetAreaBorder
         )
         statusItem?.button?.image = MenuBarIconRenderer.makeMenuBarTemplateIcon(isPaused: !settings.isEnabled)
         if settings.isEnabled {
@@ -239,16 +236,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let pointer = NSEvent.mouseLocation
         let ppu = CatOverlayWindow.basePixelsPerUnit * settings.sizeScale
-
-        petAgentController.tick(dt: dt)
-        stateMachine.petAgentCue = petAgentController.activeCueForCat
-        if settings.followMode == .pet {
-            petAreaBorderWindow.update(
-                rect: settings.petArea,
-                visible: settings.showPetAreaBorder,
-                statusText: petAgentController.statusBanner
-            )
-        }
 
         // Safety fallback: if a global leftMouseUp occurred over a secure window, exit drag cleanly
         if stateMachine.isDragging && (NSEvent.pressedMouseButtons & 1) == 0 {
